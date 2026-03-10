@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Claude Chat</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0e;
+    --surface: #1a1a1a;
+    --border: #2a2a2a;
+    --accent: #d4a853;
+    --text: #e8e0d4;
+    --muted: #7a7060;
+    --user-bg: #1f1c17;
+    --claude-bg: #161616;
+    --radius: 2px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    overflow: hidden;
+  }
+
+  /* SETUP */
+  #setup-screen {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100%; padding: 32px 24px;
+  }
+  .logo-mark {
+    width: 48px; height: 48px;
+    border: 2px solid var(--accent); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 20px; position: relative;
+  }
+  .logo-mark::before {
+    content: ''; width: 20px; height: 20px;
+    border-radius: 50%; background: var(--accent); opacity: 0.3;
+  }
+  .logo-mark::after {
+    content: ''; position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%; background: var(--accent);
+  }
+  #setup-screen h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 20px; font-weight: 500;
+    color: var(--accent); letter-spacing: 0.05em; margin-bottom: 6px;
+  }
+  #setup-screen > p {
+    color: var(--muted); font-size: 13px;
+    text-align: center; margin-bottom: 32px; max-width: 280px;
+  }
+  .field-label {
+    width: 100%; max-width: 320px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; letter-spacing: 0.1em;
+    color: var(--muted); text-transform: uppercase; margin-bottom: 8px;
+  }
+  #api-key-input {
+    width: 100%; max-width: 320px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text);
+    font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+    padding: 12px 14px; outline: none; -webkit-appearance: none;
+    margin-bottom: 12px;
+  }
+  #api-key-input:focus { border-color: var(--accent); }
+  #api-key-input::placeholder { color: var(--muted); }
+  .start-btn {
+    width: 100%; max-width: 320px;
+    background: var(--accent); color: #0e0e0e; border: none;
+    border-radius: var(--radius); font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px; font-weight: 500; letter-spacing: 0.08em;
+    padding: 13px; cursor: pointer; -webkit-appearance: none; text-transform: uppercase;
+  }
+  .hint-text {
+    margin-top: 20px; font-size: 12px;
+    color: var(--muted); text-align: center; max-width: 280px;
+  }
+  .hint-text a { color: var(--accent); text-decoration: none; }
+
+  /* CHAT SCREEN */
+  #chat-screen { display: none; flex-direction: column; height: 100%; }
+
+  .chat-header {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg); flex-shrink: 0;
+  }
+  .chat-header-left { display: flex; align-items: center; gap: 10px; }
+  .header-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .chat-header h2 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 14px; font-weight: 500;
+    color: var(--accent); letter-spacing: 0.05em;
+  }
+  .clear-btn {
+    background: none; border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+    padding: 5px 10px; cursor: pointer; -webkit-appearance: none;
+  }
+
+  #messages {
+    flex: 1; overflow-y: auto; padding: 20px 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .message { padding: 14px 18px; margin-bottom: 2px; }
+  .message.user { background: var(--user-bg); border-left: 3px solid var(--accent); }
+  .message.assistant { background: var(--claude-bg); border-left: 3px solid transparent; }
+
+  .msg-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 0.12em;
+    text-transform: uppercase; margin-bottom: 6px; color: var(--muted);
+  }
+  .message.user .msg-label { color: var(--accent); }
+
+  .msg-content {
+    font-size: 15px; line-height: 1.65; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  .msg-attachments { margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .msg-img-thumb {
+    max-width: 200px; max-height: 160px; border-radius: var(--radius);
+    border: 1px solid var(--border); display: block; object-fit: cover;
+  }
+  .msg-file-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 5px 10px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted);
+    max-width: 220px; overflow: hidden;
+  }
+  .msg-file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Typing */
+  .typing-indicator { padding: 14px 18px; display: none; }
+  .typing-dots { display: flex; gap: 5px; align-items: center; height: 20px; }
+  .typing-dots span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--muted); animation: pulse 1.2s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse {
+    0%,60%,100% { opacity:0.3; transform:scale(1); }
+    30% { opacity:1; transform:scale(1.2); }
+  }
+
+  /* Staged attachment bar */
+  #attachment-bar {
+    display: none; padding: 10px 14px 0;
+    flex-wrap: wrap; gap: 8px; background: var(--bg);
+    border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  #attachment-bar.has-files { display: flex; }
+
+  .staged-item { position: relative; display: inline-flex; align-items: center; }
+  .staged-thumb {
+    width: 52px; height: 52px; object-fit: cover;
+    border-radius: var(--radius); border: 1px solid var(--border); display: block;
+  }
+  .staged-file-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 6px 10px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted);
+    max-width: 160px;
+  }
+  .staged-file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .remove-file {
+    position: absolute; top: -6px; right: -6px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #555; border: none; color: #fff;
+    font-size: 12px; line-height: 18px; text-align: center;
+    cursor: pointer; padding: 0; -webkit-appearance: none;
+  }
+
+  /* Input area */
+  .input-area {
+    border-top: 1px solid var(--border); padding: 10px 14px;
+    display: flex; gap: 8px; align-items: flex-end;
+    background: var(--bg); flex-shrink: 0;
+  }
+  .upload-btn-wrap { position: relative; flex-shrink: 0; }
+  #file-input { position: absolute; opacity: 0; width: 0; height: 0; overflow: hidden; }
+  .upload-btn {
+    width: 42px; height: 42px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); cursor: pointer; -webkit-appearance: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .upload-btn svg { width: 20px; height: 20px; fill: var(--muted); }
+
+  #user-input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 15px; line-height: 1.5;
+    padding: 10px 12px; resize: none; outline: none; -webkit-appearance: none;
+    max-height: 120px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  #user-input:focus { border-color: var(--accent); }
+  #user-input::placeholder { color: var(--muted); }
+
+  #send-btn {
+    width: 42px; height: 42px; background: var(--accent);
+    border: none; border-radius: var(--radius); cursor: pointer;
+    -webkit-appearance: none; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  #send-btn svg { width: 18px; height: 18px; fill: #0e0e0e; }
+  #send-btn:disabled { background: var(--border); }
+  #send-btn:disabled svg { fill: var(--muted); }
+
+  .error-msg {
+    margin: 10px 18px; padding: 10px 14px;
+    background: #2a1414; border: 1px solid #5a2020;
+    border-radius: var(--radius); font-size: 13px; color: #e07070;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .note-msg {
+    margin: 6px 18px; padding: 8px 12px;
+    background: #1a1a10; border: 1px solid #3a3a20;
+    border-radius: var(--radius); font-size: 12px; color: #a0a060;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; height: 100%; color: var(--muted);
+    gap: 10px; padding: 40px; text-align: center;
+  }
+  .empty-state .big-dot {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 2px solid var(--border); margin-bottom: 6px;
+  }
+  .empty-state p { font-size: 14px; line-height: 1.7; }
+  .empty-state .sub {
+    font-size: 12px; font-family: 'IBM Plex Mono', monospace; color: var(--border);
+  }
+  .empty-state .caps {
+    font-size: 11px; font-family: 'IBM Plex Mono', monospace;
+    color: var(--border); letter-spacing: 0.1em; margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen">
+  <div class="logo-mark"></div>
+  <h1>CLAUDE CHAT</h1>
+  <p>Enter your Anthropic API key to get started. Your key is never stored anywhere.</p>
+  <div class="field-label">API Key</div>
+  <input type="password" id="api-key-input" placeholder="sk-ant-..."
+    autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  <button class="start-btn" onclick="startChat()">START CHATTING</button>
+  <p class="hint-text">
+    Get a key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a><br>
+    (do this on a computer first)
+  </p>
+</div>
+
+<!-- CHAT SCREEN -->
+<div id="chat-screen">
+  <div class="chat-header">
+    <div class="chat-header-left">
+      <div class="header-dot"></div>
+      <h2>CLAUDE</h2>
+    </div>
+    <button class="clear-btn" onclick="clearChat()">CLEAR</button>
+  </div>
+
+  <div id="messages">
+    <div class="empty-state" id="empty-state">
+      <div class="big-dot"></div>
+      <p>Ask Claude anything.<br>Tap <strong style="color:var(--accent)">+</strong> to attach images or files.</p>
+      <span class="sub">claude-sonnet-4-20250514</span>
+      <span class="caps">IMAGES &middot; PDF &middot; TEXT</span>
+    </div>
+  </div>
+
+  <div class="typing-indicator" id="typing">
+    <div class="typing-dots"><span></span><span></span><span></span></div>
+  </div>
+
+  <div id="attachment-bar"></div>
+
+  <div class="input-area">
+    <div class="upload-btn-wrap">
+      <input type="file" id="file-input" accept="image/*,.pdf,.txt,.csv" multiple>
+      <label for="file-input" class="upload-btn" title="Attach file">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+        </svg>
+      </label>
+    </div>
+
+    <textarea id="user-input" rows="1" placeholder="Message Claude..."
+      onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+
+    <button id="send-btn" onclick="sendMessage()">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+  var API_KEY = '';
+  var conversation = [];
+  var isLoading = false;
+  var stagedFiles = []; // {name, mediaType, base64, isImage, dataUrl}
+
+  // Attach file input listener old-school (iOS 12 safe)
+  document.getElementById('file-input').onchange = function() {
+    handleFileSelect(this);
+  };
+
+  function startChat() {
+    var key = document.getElementById('api-key-input').value.trim();
+    if (!key || key.indexOf('sk-ant-') !== 0) {
+      alert('Please enter a valid Anthropic API key starting with sk-ant-');
+      return;
+    }
+    API_KEY = key;
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('chat-screen').style.display = 'flex';
+  }
+
+  function clearChat() {
+    conversation = [];
+    stagedFiles = [];
+    renderAttachmentBar();
+    var msgs = document.getElementById('messages');
+    msgs.innerHTML = '<div class="empty-state" id="empty-state">'
+      + '<div class="big-dot"></div>'
+      + '<p>Ask Claude anything.<br>Tap <strong style="color:var(--accent)">+</strong> to attach images or files.</p>'
+      + '<span class="sub">claude-sonnet-4-20250514</span>'
+      + '<span class="caps">IMAGES &middot; PDF &middot; TEXT</span>'
+      + '</div>';
+  }
+
+  // FILE HANDLING
+  function handleFileSelect(input) {
+    var files = input.files;
+    if (!files || !files.length) return;
+    for (var i = 0; i < files.length; i++) {
+      readFile(files[i]);
+    }
+    input.value = '';
+  }
+
+  function readFile(file) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var dataUrl = e.target.result;
+      var commaIdx = dataUrl.indexOf(',');
+      var meta = dataUrl.substring(0, commaIdx); // "data:<type>;base64"
+      var base64 = dataUrl.substring(commaIdx + 1);
+      var mediaType = meta.replace('data:', '').replace(';base64', '');
+      var isImage = mediaType.indexOf('image/') === 0;
+      stagedFiles.push({
+        name: file.name,
+        mediaType: mediaType,
+        base64: base64,
+        isImage: isImage,
+        dataUrl: isImage ? dataUrl : null
+      });
+      renderAttachmentBar();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removeFile(idx) {
+    stagedFiles.splice(idx, 1);
+    renderAttachmentBar();
+  }
+
+  function renderAttachmentBar() {
+    var bar = document.getElementById('attachment-bar');
+    bar.innerHTML = '';
+    if (stagedFiles.length === 0) {
+      bar.className = '';
+      return;
+    }
+    bar.className = 'has-files';
+    for (var i = 0; i < stagedFiles.length; i++) {
+      (function(f, idx) {
+        var wrap = document.createElement('div');
+        wrap.className = 'staged-item';
+
+        if (f.isImage) {
+          var img = document.createElement('img');
+          img.src = f.dataUrl;
+          img.className = 'staged-thumb';
+          wrap.appendChild(img);
+        } else {
+          var chip = document.createElement('div');
+          chip.className = 'staged-file-chip';
+          chip.innerHTML = fileIcon(f.mediaType) + '<span>' + esc(f.name) + '</span>';
+          wrap.appendChild(chip);
+        }
+
+        var rm = document.createElement('button');
+        rm.className = 'remove-file';
+        rm.innerHTML = '&times;';
+        rm.onclick = (function(i2) { return function() { removeFile(i2); }; })(idx);
+        wrap.appendChild(rm);
+        bar.appendChild(wrap);
+      })(stagedFiles[i], i);
+    }
+  }
+
+  function fileIcon(mt) {
+    if (mt === 'application/pdf') return '&#128196; ';
+    if (mt.indexOf('text/') === 0) return '&#128221; ';
+    return '&#128206; ';
+  }
+
+  // MESSAGING
+  function handleKey(e) {
+    if (e.keyCode === 13 && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function sendMessage() {
+    if (isLoading) return;
+    var input = document.getElementById('user-input');
+    var text = input.value.trim();
+    var files = stagedFiles.slice();
+
+    if (!text && files.length === 0) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    stagedFiles = [];
+    renderAttachmentBar();
+
+    isLoading = true;
+    document.getElementById('send-btn').disabled = true;
+
+    // Build API content blocks
+    var contentBlocks = [];
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      if (f.isImage) {
+        contentBlocks.push({
+          type: 'image',
+          source: { type: 'base64', media_type: f.mediaType, data: f.base64 }
+        });
+      } else if (f.mediaType === 'application/pdf') {
+        contentBlocks.push({
+          type: 'document',
+          source: { type: 'base64', media_type: 'application/pdf', data: f.base64 }
+        });
+      } else {
+        // Plain text: decode and inline
+        try {
+          var decoded = decodeBase64Utf8(f.base64);
+          contentBlocks.push({ type: 'text', text: '--- ' + f.name + ' ---\n' + decoded });
+        } catch(err) {
+          contentBlocks.push({ type: 'text', text: '[Could not read file: ' + f.name + ']' });
+        }
+      }
+    }
+    if (text) {
+      contentBlocks.push({ type: 'text', text: text });
+    }
+
+    appendUserMessage(text, files);
+    conversation.push({ role: 'user', content: contentBlocks });
+
+    document.getElementById('typing').style.display = 'block';
+    scrollMsgs();
+
+    var payload = JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1024,
+      messages: conversation
+    });
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', 'https://api.anthropic.com/v1/messages', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.setRequestHeader('x-api-key', API_KEY);
+    xhr.setRequestHeader('anthropic-version', '2023-06-01');
+    xhr.setRequestHeader('anthropic-dangerous-direct-browser-access', 'true');
+
+    xhr.onreadystatechange = function() {
+      if (xhr.readyState !== 4) return;
+      document.getElementById('typing').style.display = 'none';
+      isLoading = false;
+      document.getElementById('send-btn').disabled = false;
+
+      if (xhr.status === 200) {
+        try {
+          var data = JSON.parse(xhr.responseText);
+          var reply = data.content[0].text;
+          appendAssistantMessage(reply);
+          conversation.push({ role: 'assistant', content: reply });
+        } catch(e2) {
+          showError('Could not parse response.');
+          conversation.pop();
+        }
+      } else {
+        try {
+          var errData = JSON.parse(xhr.responseText);
+          showError(errData.error ? errData.error.message : xhr.statusText);
+        } catch(e3) {
+          showError('Request failed (' + xhr.status + ')');
+        }
+        conversation.pop();
+      }
+    };
+
+    xhr.send(payload);
+  }
+
+  // UI helpers
+  function scrollMsgs() {
+    var m = document.getElementById('messages');
+    m.scrollTop = m.scrollHeight;
+  }
+
+  function removeEmptyState() {
+    var e = document.getElementById('empty-state');
+    if (e) e.parentNode.removeChild(e);
+  }
+
+  function appendUserMessage(text, files) {
+    removeEmptyState();
+    var msgs = document.getElementById('messages');
+    var div = document.createElement('div');
+    div.className = 'message user';
+
+    var label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = 'YOU';
+    div.appendChild(label);
+
+    if (files && files.length) {
+      var row = document.createElement('div');
+      row.className = 'msg-attachments';
+      for (var i = 0; i < files.length; i++) {
+        var f = files[i];
+        if (f.isImage) {
+          var img = document.createElement('img');
+          img.src = f.dataUrl;
+          img.className = 'msg-img-thumb';
+          row.appendChild(img);
+        } else {
+          var chip = document.createElement('div');
+          chip.className = 'msg-file-chip';
+          chip.innerHTML = fileIcon(f.mediaType) + '<span>' + esc(f.name) + '</span>';
+          row.appendChild(chip);
+        }
+      }
+      div.appendChild(row);
+    }
+
+    if (text) {
+      var body = document.createElement('div');
+      body.className = 'msg-content';
+      body.textContent = text;
+      div.appendChild(body);
+    }
+
+    msgs.appendChild(div);
+    scrollMsgs();
+  }
+
+  function appendAssistantMessage(text) {
+    var msgs = document.getElementById('messages');
+    var div = document.createElement('div');
+    div.className = 'message assistant';
+    var label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = 'CLAUDE';
+    var body = document.createElement('div');
+    body.className = 'msg-content';
+    body.textContent = text;
+    div.appendChild(label);
+    div.appendChild(body);
+    msgs.appendChild(div);
+    scrollMsgs();
+  }
+
+  function showError(msg) {
+    var msgs = document.getElementById('messages');
+    var div = document.createElement('div');
+    div.className = 'error-msg';
+    div.textContent = 'Error: ' + msg;
+    msgs.appendChild(div);
+    scrollMsgs();
+  }
+
+  function esc(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // Decode base64 to UTF-8 string (iOS 12 safe)
+  function decodeBase64Utf8(b64) {
+    var binary = atob(b64);
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    // TextDecoder not available on iOS 12 — fall back to plain binary string
+    try {
+      return decodeURIComponent(escape(binary));
+    } catch(e) {
+      return binary;
+    }
+  }
+</script>
+</body>
+</html>
